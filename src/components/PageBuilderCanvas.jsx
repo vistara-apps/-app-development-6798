@@ -1,306 +1,225 @@
-import React, { useState } from 'react';
-import { useDrop } from 'react-dnd';
+import React from 'react';
 import EditableText from './EditableText';
 import StripeCheckoutButton from './StripeCheckoutButton';
 
-export default function PageBuilderCanvas({ pageData, setPageData, previewMode }) {
-  const [selectedComponent, setSelectedComponent] = useState(null);
-
-  const [{ isOver }, drop] = useDrop({
-    accept: 'component',
-    drop: (item, monitor) => {
-      const clientOffset = monitor.getClientOffset();
-      if (clientOffset) {
-        addComponent(item.type, item.name);
-      }
-    },
-    collect: (monitor) => ({
-      isOver: monitor.isOver(),
-    }),
-  });
-
-  const addComponent = (type, name) => {
-    const newComponent = {
-      id: Date.now(),
-      type,
-      name,
-      content: getDefaultContent(type),
-      styles: getDefaultStyles(type),
-    };
-
-    setPageData({
-      ...pageData,
-      components: [...pageData.components, newComponent],
-    });
-  };
-
-  const updateComponent = (id, updates) => {
-    setPageData({
-      ...pageData,
-      components: pageData.components.map(comp => 
-        comp.id === id ? { ...comp, ...updates } : comp
-      ),
-    });
-  };
-
-  const deleteComponent = (id) => {
-    setPageData({
-      ...pageData,
-      components: pageData.components.filter(comp => comp.id !== id),
-    });
-  };
-
-  const getDefaultContent = (type) => {
-    switch (type) {
-      case 'heading':
-        return { text: 'Your Heading Here', level: 1 };
-      case 'paragraph':
-        return { text: 'Your paragraph content goes here. Click to edit this text.' };
-      case 'button':
-        return { text: 'Click Here', url: '#' };
-      case 'image':
-        return { src: '/api/placeholder/400/300', alt: 'Placeholder image' };
-      case 'form':
-        return { 
-          fields: [
-            { type: 'text', name: 'name', label: 'Name', required: true },
-            { type: 'email', name: 'email', label: 'Email', required: true },
-            { type: 'textarea', name: 'message', label: 'Message', required: false },
-          ],
-          submitText: 'Send Message'
-        };
-      case 'payment':
-        return { text: 'Pay Now', amount: '$10', description: 'Payment' };
-      default:
-        return {};
-    }
-  };
-
-  const getDefaultStyles = (type) => {
-    switch (type) {
-      case 'heading':
-        return { 
-          fontSize: 'text-4xl', 
-          fontWeight: 'font-bold', 
-          color: 'text-gray-900',
-          textAlign: 'text-center',
-          margin: 'mb-6'
-        };
-      case 'paragraph':
-        return { 
-          fontSize: 'text-lg', 
-          color: 'text-gray-600',
-          textAlign: 'text-center',
-          margin: 'mb-4'
-        };
-      case 'button':
-        return { 
-          bg: 'bg-blue-600 hover:bg-blue-700',
-          text: 'text-white',
-          padding: 'px-8 py-3',
-          rounded: 'rounded-lg',
-          display: 'inline-block'
-        };
-      default:
-        return {};
-    }
-  };
-
-  const renderComponent = (component) => {
-    const commonProps = {
-      key: component.id,
-      className: `component-wrapper ${selectedComponent === component.id ? 'selected' : ''} group relative`,
-      onClick: () => setSelectedComponent(component.id),
-    };
-
-    const deleteButton = selectedComponent === component.id && (
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          deleteComponent(component.id);
-          setSelectedComponent(null);
-        }}
-        className="absolute top-2 right-2 w-6 h-6 bg-red-500 text-white rounded-full text-xs opacity-0 group-hover:opacity-100 transition-opacity z-10"
-      >
-        ×
-      </button>
+const PageBuilderCanvas = ({ 
+  content, 
+  viewMode, 
+  showPreview, 
+  selectedElement, 
+  onSelectElement, 
+  onUpdateContent 
+}) => {
+  if (!content) {
+    return (
+      <div className="h-96 flex items-center justify-center text-gray-500">
+        <div className="text-center">
+          <h3 className="text-lg font-semibold mb-2">No content generated yet</h3>
+          <p>Use AI to generate content for your page</p>
+        </div>
+      </div>
     );
+  }
 
-    switch (component.type) {
-      case 'heading':
-        const HeadingTag = `h${component.content.level}`;
-        return (
-          <div {...commonProps}>
-            {deleteButton}
-            <EditableText
-              as={HeadingTag}
-              value={component.content.text}
-              onChange={(text) => updateComponent(component.id, { 
-                content: { ...component.content, text } 
-              })}
-              className={`${component.styles.fontSize} ${component.styles.fontWeight} ${component.styles.color} ${component.styles.textAlign} ${component.styles.margin}`}
-            />
-          </div>
-        );
-
-      case 'paragraph':
-        return (
-          <div {...commonProps}>
-            {deleteButton}
-            <EditableText
-              as="p"
-              value={component.content.text}
-              onChange={(text) => updateComponent(component.id, { 
-                content: { ...component.content, text } 
-              })}
-              className={`${component.styles.fontSize} ${component.styles.color} ${component.styles.textAlign} ${component.styles.margin}`}
-            />
-          </div>
-        );
-
-      case 'button':
-        return (
-          <div {...commonProps}>
-            {deleteButton}
-            <div className={component.styles.textAlign === 'text-center' ? 'text-center' : ''}>
-              <EditableText
-                as="button"
-                value={component.content.text}
-                onChange={(text) => updateComponent(component.id, { 
-                  content: { ...component.content, text } 
-                })}
-                className={`${component.styles.bg} ${component.styles.text} ${component.styles.padding} ${component.styles.rounded} ${component.styles.display} font-medium transition-colors`}
-              />
-            </div>
-          </div>
-        );
-
-      case 'image':
-        return (
-          <div {...commonProps}>
-            {deleteButton}
-            <div className="text-center">
-              <div className="inline-block bg-gray-200 rounded-lg overflow-hidden">
-                <div className="w-64 h-40 bg-gradient-to-br from-gray-300 to-gray-400 flex items-center justify-center">
-                  <span className="text-gray-600">Image Placeholder</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'form':
-        return (
-          <div {...commonProps}>
-            {deleteButton}
-            <div className="max-w-md mx-auto bg-white p-6 rounded-lg shadow-lg">
-              <form className="space-y-4">
-                {component.content.fields.map((field, index) => (
-                  <div key={index}>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      {field.label}
-                      {field.required && <span className="text-red-500">*</span>}
-                    </label>
-                    {field.type === 'textarea' ? (
-                      <textarea
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        rows="3"
-                      />
-                    ) : (
-                      <input
-                        type={field.type}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    )}
-                  </div>
-                ))}
-                <button
-                  type="submit"
-                  className="w-full bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700 transition-colors"
-                >
-                  {component.content.submitText}
-                </button>
-              </form>
-            </div>
-          </div>
-        );
-
-      case 'payment':
-        return (
-          <div {...commonProps}>
-            {deleteButton}
-            <div className="text-center">
-              <StripeCheckoutButton
-                amount={component.content.amount}
-                description={component.content.description}
-                buttonText={component.content.text}
-              />
-            </div>
-          </div>
-        );
-
-      default:
-        return (
-          <div {...commonProps}>
-            {deleteButton}
-            <div className="p-4 bg-gray-100 border-2 border-dashed border-gray-300 rounded-lg text-center">
-              <span className="text-gray-500">{component.name}</span>
-            </div>
-          </div>
-        );
+  const handleElementClick = (element, path) => {
+    if (!showPreview) {
+      onSelectElement({ ...element, path });
     }
+  };
+
+  const handleTextUpdate = (path, newText) => {
+    onUpdateContent(path, newText);
   };
 
   return (
-    <div className={`h-full ${previewMode === 'mobile' ? 'max-w-sm mx-auto' : ''}`}>
-      <div
-        ref={drop}
-        className={`h-full bg-white overflow-y-auto transition-all duration-300 ${
-          isOver ? 'bg-blue-50' : ''
-        }`}
-        onClick={() => setSelectedComponent(null)}
-      >
-        <div className="min-h-full p-8">
-          {pageData.components.length === 0 ? (
-            <div className="h-full flex items-center justify-center">
-              <div className="text-center">
-                <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-4xl">🎨</span>
-                </div>
-                <h3 className="text-xl font-semibold text-gray-600 mb-2">
-                  Start Building Your Page
-                </h3>
-                <p className="text-gray-500 mb-4">
-                  Drag components from the palette or use AI to generate content
+    <div className="min-h-screen bg-white">
+      {/* Hero Section */}
+      <section className="relative py-20 px-4 bg-gradient-to-br from-purple-600 to-blue-600 text-white">
+        <div className="max-w-4xl mx-auto text-center">
+          <EditableText
+            content={content.hero?.headline || 'Welcome to Our Platform'}
+            onUpdate={(text) => handleTextUpdate('hero.headline', text)}
+            className="text-4xl md:text-6xl font-bold mb-6"
+            showPreview={showPreview}
+            onClick={() => handleElementClick({ type: 'headline' }, 'hero.headline')}
+          />
+          
+          <EditableText
+            content={content.hero?.subheadline || 'Transform your business with our innovative solution'}
+            onUpdate={(text) => handleTextUpdate('hero.subheadline', text)}
+            className="text-xl md:text-2xl mb-8 opacity-90"
+            showPreview={showPreview}
+            onClick={() => handleElementClick({ type: 'subheadline' }, 'hero.subheadline')}
+          />
+          
+          <StripeCheckoutButton
+            text={content.hero?.cta || 'Get Started'}
+            amount="29.99"
+            className="bg-white text-purple-600 hover:bg-gray-100 px-8 py-4 rounded-lg font-semibold text-lg transition-colors inline-block"
+          />
+        </div>
+      </section>
+
+      {/* Sections */}
+      {content.sections?.map((section, index) => (
+        <Section
+          key={index}
+          section={section}
+          index={index}
+          showPreview={showPreview}
+          onElementClick={handleElementClick}
+          onTextUpdate={handleTextUpdate}
+        />
+      ))}
+
+      {/* Default content if no sections */}
+      {(!content.sections || content.sections.length === 0) && (
+        <>
+          {/* Features Section */}
+          <section className="py-20 px-4">
+            <div className="max-w-6xl mx-auto">
+              <div className="text-center mb-16">
+                <h2 className="text-3xl md:text-4xl font-bold mb-4 text-gray-900">
+                  Key Features
+                </h2>
+                <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+                  Discover what makes our platform special
                 </p>
-                <div className="inline-flex items-center space-x-2 text-blue-600 text-sm">
-                  <span>Drop components here or</span>
-                  <span className="font-medium">✨ Generate with AI</span>
-                </div>
+              </div>
+              
+              <div className="grid md:grid-cols-3 gap-8">
+                {[
+                  { title: 'AI-Powered', description: 'Leverage artificial intelligence for better results' },
+                  { title: 'Easy to Use', description: 'Intuitive interface designed for everyone' },
+                  { title: 'Secure & Reliable', description: 'Enterprise-grade security and uptime' }
+                ].map((feature, i) => (
+                  <div key={i} className="text-center p-6 border border-gray-200 rounded-lg hover:shadow-lg transition-shadow">
+                    <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-blue-500 rounded-lg flex items-center justify-center mx-auto mb-4">
+                      <span className="text-white text-2xl font-bold">{i + 1}</span>
+                    </div>
+                    <h3 className="text-xl font-semibold mb-2 text-gray-900">{feature.title}</h3>
+                    <p className="text-gray-600">{feature.description}</p>
+                  </div>
+                ))}
               </div>
             </div>
-          ) : (
-            <div className="space-y-6">
-              {pageData.components.map(renderComponent)}
-            </div>
-          )}
-        </div>
-      </div>
+          </section>
 
-      <style jsx>{`
-        .component-wrapper {
-          border: 2px solid transparent;
-          border-radius: 8px;
-          transition: border-color 0.2s;
-        }
-        .component-wrapper:hover {
-          border-color: #3b82f6;
-        }
-        .component-wrapper.selected {
-          border-color: #1d4ed8;
-          box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
-        }
-      `}</style>
+          {/* CTA Section */}
+          <section className="py-20 px-4 bg-gray-50">
+            <div className="max-w-4xl mx-auto text-center">
+              <h2 className="text-3xl md:text-4xl font-bold mb-4 text-gray-900">
+                Ready to Get Started?
+              </h2>
+              <p className="text-xl text-gray-600 mb-8">
+                Join thousands of satisfied customers today
+              </p>
+              <StripeCheckoutButton
+                text="Start Your Journey"
+                amount="29.99"
+                className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white px-8 py-4 rounded-lg font-semibold text-lg transition-colors inline-block"
+              />
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
-}
+};
+
+const Section = ({ section, index, showPreview, onElementClick, onTextUpdate }) => {
+  const sectionClasses = {
+    features: 'py-20 px-4',
+    testimonials: 'py-20 px-4 bg-gray-50',
+    pricing: 'py-20 px-4',
+    cta: 'py-20 px-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white'
+  };
+
+  const baseClass = sectionClasses[section.type] || 'py-20 px-4';
+
+  return (
+    <section className={baseClass}>
+      <div className="max-w-6xl mx-auto">
+        {section.title && (
+          <div className="text-center mb-16">
+            <EditableText
+              content={section.title}
+              onUpdate={(text) => onTextUpdate(`sections.${index}.title`, text)}
+              className={`text-3xl md:text-4xl font-bold mb-4 ${
+                section.type === 'cta' ? 'text-white' : 'text-gray-900'
+              }`}
+              showPreview={showPreview}
+              onClick={() => onElementClick({ type: 'section-title' }, `sections.${index}.title`)}
+            />
+          </div>
+        )}
+
+        {section.type === 'features' && Array.isArray(section.content) && (
+          <div className="grid md:grid-cols-3 gap-8">
+            {section.content.map((feature, i) => (
+              <div key={i} className="text-center p-6 border border-gray-200 rounded-lg hover:shadow-lg transition-shadow">
+                <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-blue-500 rounded-lg flex items-center justify-center mx-auto mb-4">
+                  <span className="text-white text-2xl font-bold">{i + 1}</span>
+                </div>
+                <EditableText
+                  content={feature.title}
+                  onUpdate={(text) => onTextUpdate(`sections.${index}.content.${i}.title`, text)}
+                  className="text-xl font-semibold mb-2 text-gray-900"
+                  showPreview={showPreview}
+                />
+                <EditableText
+                  content={feature.description}
+                  onUpdate={(text) => onTextUpdate(`sections.${index}.content.${i}.description`, text)}
+                  className="text-gray-600"
+                  showPreview={showPreview}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {section.type === 'cta' && (
+          <div className="text-center">
+            <EditableText
+              content={section.content}
+              onUpdate={(text) => onTextUpdate(`sections.${index}.content`, text)}
+              className="text-xl mb-8 opacity-90"
+              showPreview={showPreview}
+            />
+            <StripeCheckoutButton
+              text="Get Started Now"
+              amount="29.99"
+              className="bg-white text-purple-600 hover:bg-gray-100 px-8 py-4 rounded-lg font-semibold text-lg transition-colors inline-block"
+            />
+          </div>
+        )}
+
+        {section.type === 'pricing' && Array.isArray(section.content) && (
+          <div className="grid md:grid-cols-3 gap-8 max-w-4xl mx-auto">
+            {section.content.map((plan, i) => (
+              <div key={i} className="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-lg transition-shadow">
+                <h3 className="text-xl font-semibold mb-2">{plan.name}</h3>
+                <div className="text-3xl font-bold mb-4">{plan.price}</div>
+                <ul className="space-y-2 mb-6">
+                  {plan.features?.map((feature, j) => (
+                    <li key={j} className="flex items-center">
+                      <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+                <StripeCheckoutButton
+                  text={plan.cta || 'Choose Plan'}
+                  amount={plan.price?.replace('$', '') || '29.99'}
+                  className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white py-3 rounded-lg font-semibold transition-colors"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};
+
+export default PageBuilderCanvas;

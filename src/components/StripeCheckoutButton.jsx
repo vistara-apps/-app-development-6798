@@ -1,57 +1,76 @@
 import React, { useState } from 'react';
-import { CreditCard } from 'lucide-react';
 import { usePaymentContext } from '../hooks/usePaymentContext';
+import toast from 'react-hot-toast';
+import { CreditCard, Loader2 } from 'lucide-react';
 
-export default function StripeCheckoutButton({ 
-  amount = '$0.001', 
-  description = 'Payment', 
-  buttonText = 'Pay Now',
-  className = ''
-}) {
-  const [paid, setPaid] = useState(false);
-  const [loading, setLoading] = useState(false);
+const StripeCheckoutButton = ({ 
+  text = 'Buy Now', 
+  amount = '29.99', 
+  className = '',
+  onSuccess,
+  onError
+}) => {
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [hasPaid, setHasPaid] = useState(false);
   const { createSession } = usePaymentContext();
 
   const handlePayment = async () => {
+    if (hasPaid) return;
+    
+    setIsProcessing(true);
+    
     try {
-      setLoading(true);
-      await createSession();
-      setPaid(true);
+      await createSession(`$${amount}`);
+      setHasPaid(true);
+      toast.success('Payment completed successfully!');
+      
+      if (onSuccess) {
+        onSuccess();
+      }
     } catch (error) {
-      console.error('Payment failed:', error);
-      alert('Payment failed. Please try again.');
+      console.error('Payment error:', error);
+      toast.error(error.message || 'Payment failed. Please try again.');
+      
+      if (onError) {
+        onError(error);
+      }
     } finally {
-      setLoading(false);
+      setIsProcessing(false);
     }
   };
 
-  if (paid) {
+  if (hasPaid) {
     return (
-      <div className={`inline-flex items-center space-x-2 px-6 py-3 bg-green-100 text-green-800 rounded-lg border border-green-200 ${className}`}>
-        <span className="text-lg">✅</span>
-        <span className="font-medium">Payment Successful!</span>
-      </div>
+      <button 
+        className={`${className} opacity-75 cursor-not-allowed`}
+        disabled
+      >
+        ✓ Payment Complete
+      </button>
     );
   }
 
   return (
     <button
       onClick={handlePayment}
-      disabled={loading}
-      className={`inline-flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg font-medium hover:from-blue-700 hover:to-purple-700 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      disabled={isProcessing}
+      className={`${className} ${
+        isProcessing ? 'opacity-75 cursor-not-allowed' : ''
+      } flex items-center justify-center`}
     >
-      {loading ? (
+      {isProcessing ? (
         <>
-          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-          <span>Processing...</span>
+          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          Processing...
         </>
       ) : (
         <>
-          <CreditCard className="w-4 h-4" />
-          <span>{buttonText}</span>
-          <span className="text-sm opacity-90">({amount})</span>
+          <CreditCard className="w-4 h-4 mr-2" />
+          {text} ${amount}
         </>
       )}
     </button>
   );
-}
+};
+
+export default StripeCheckoutButton;

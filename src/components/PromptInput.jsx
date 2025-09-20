@@ -1,143 +1,166 @@
 import React, { useState } from 'react';
-import { X, Wand2, Sparkles } from 'lucide-react';
-import { useAI } from '../hooks/useAI';
+import { useApp } from '../context/AppContext';
+import { generatePageContent } from '../services/aiService';
+import { Sparkles, Loader2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 
-export default function PromptInput({ onClose, onGenerate }) {
+const PromptInput = ({ onGenerate, onCancel }) => {
+  const [projectName, setProjectName] = useState('');
   const [prompt, setPrompt] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState('landing');
-  const { generatePage, loading } = useAI();
+  const [projectType, setProjectType] = useState('landing');
+  const { isGenerating, setIsGenerating } = useApp();
 
-  const templates = [
-    { id: 'landing', name: 'Landing Page', description: 'Product or service marketing page' },
-    { id: 'portfolio', name: 'Portfolio', description: 'Personal or professional showcase' },
-    { id: 'linkinbio', name: 'Link in Bio', description: 'Social media link collection' },
-    { id: 'event', name: 'Event Page', description: 'Event registration and details' },
-    { id: 'startup', name: 'Startup Page', description: 'Early-stage company presentation' },
-  ];
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (!projectName.trim() || !prompt.trim()) {
+      toast.error('Please fill in both project name and description');
+      return;
+    }
 
-  const examplePrompts = [
-    "A landing page for a SaaS productivity tool that helps teams manage projects better",
-    "A portfolio site for a freelance graphic designer specializing in branding",
-    "An event page for a tech conference with speaker lineup and registration",
-    "A link-in-bio page for a fitness influencer with social links and products",
-  ];
-
-  const handleGenerate = async () => {
-    if (!prompt.trim()) return;
-
+    setIsGenerating(true);
+    
     try {
-      const generatedData = await generatePage(prompt, selectedTemplate);
-      onGenerate(prompt, generatedData);
+      const content = await generatePageContent(prompt, projectType);
+      toast.success('Project created successfully!');
+      onGenerate(projectName, prompt, content);
     } catch (error) {
-      console.error('Generation failed:', error);
+      console.error('Generation error:', error);
+      toast.error('Failed to generate content. Please try again.');
+    } finally {
+      setIsGenerating(false);
     }
   };
 
+  const suggestions = [
+    {
+      type: 'landing',
+      title: 'SaaS Landing Page',
+      prompt: 'A landing page for a project management SaaS tool that helps teams collaborate better'
+    },
+    {
+      type: 'portfolio',
+      title: 'Creative Portfolio',
+      prompt: 'A portfolio website for a freelance graphic designer showcasing modern, minimalist work'
+    },
+    {
+      type: 'ecommerce',
+      title: 'Product Launch',
+      prompt: 'A product page for eco-friendly water bottles with subscription service'
+    },
+    {
+      type: 'event',
+      title: 'Event Registration',
+      prompt: 'A registration page for a tech conference with speakers, schedule, and pricing'
+    }
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="relative w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
-        <div className="glass rounded-xl p-8 border border-white/20">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg flex items-center justify-center">
-                <Wand2 className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h2 className="text-2xl font-bold text-white">AI Page Generator</h2>
-                <p className="text-gray-300">Describe your vision and let AI create it</p>
-              </div>
-            </div>
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Project Name */}
+      <div>
+        <label className="block text-sm font-medium mb-2">Project Name</label>
+        <input
+          type="text"
+          value={projectName}
+          onChange={(e) => setProjectName(e.target.value)}
+          placeholder="My Awesome Project"
+          className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:border-purple-500 transition-colors"
+          disabled={isGenerating}
+        />
+      </div>
+
+      {/* Project Type */}
+      <div>
+        <label className="block text-sm font-medium mb-2">Project Type</label>
+        <select
+          value={projectType}
+          onChange={(e) => setProjectType(e.target.value)}
+          className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:border-purple-500 transition-colors"
+          disabled={isGenerating}
+        >
+          <option value="landing">Landing Page</option>
+          <option value="portfolio">Portfolio</option>
+          <option value="ecommerce">E-commerce</option>
+          <option value="blog">Blog</option>
+          <option value="event">Event Page</option>
+          <option value="app">Web App</option>
+        </select>
+      </div>
+
+      {/* AI Prompt */}
+      <div>
+        <label className="block text-sm font-medium mb-2">
+          Describe your project
+          <span className="text-gray-400 font-normal ml-2">
+            (Be specific about your goals, target audience, and key features)
+          </span>
+        </label>
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder="I want to create a landing page for my new fitness app that helps people track workouts and connect with personal trainers. The target audience is busy professionals aged 25-40 who want to stay fit but have limited time..."
+          rows={4}
+          className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:border-purple-500 transition-colors resize-none"
+          disabled={isGenerating}
+        />
+      </div>
+
+      {/* Suggestions */}
+      <div>
+        <label className="block text-sm font-medium mb-3">Quick Start Templates</label>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {suggestions.map((suggestion, index) => (
             <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors"
+              key={index}
+              type="button"
+              onClick={() => {
+                setProjectType(suggestion.type);
+                setPrompt(suggestion.prompt);
+                if (!projectName) {
+                  setProjectName(suggestion.title);
+                }
+              }}
+              className="text-left p-3 bg-gray-800/50 border border-gray-700 hover:border-purple-500/50 rounded-lg transition-colors"
+              disabled={isGenerating}
             >
-              <X className="w-5 h-5" />
+              <h4 className="font-medium text-sm mb-1">{suggestion.title}</h4>
+              <p className="text-gray-400 text-xs line-clamp-2">{suggestion.prompt}</p>
             </button>
-          </div>
-
-          {/* Template Selection */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-300 mb-3">
-              Choose a template type
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {templates.map((template) => (
-                <button
-                  key={template.id}
-                  onClick={() => setSelectedTemplate(template.id)}
-                  className={`p-3 rounded-lg border text-left transition-all ${
-                    selectedTemplate === template.id
-                      ? 'border-blue-500 bg-blue-500/20 text-white'
-                      : 'border-white/20 bg-white/5 text-gray-300 hover:bg-white/10'
-                  }`}
-                >
-                  <div className="font-medium">{template.name}</div>
-                  <div className="text-sm opacity-75">{template.description}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Prompt Input */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-300 mb-3">
-              Describe your page
-            </label>
-            <textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              className="w-full h-32 px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-              placeholder="e.g., A landing page for a new AI-powered email marketing tool that helps small businesses increase their conversion rates..."
-            />
-            <div className="mt-2 text-xs text-gray-400">
-              {prompt.length}/500 characters
-            </div>
-          </div>
-
-          {/* Example Prompts */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-300 mb-3">
-              Need inspiration? Try these examples:
-            </label>
-            <div className="space-y-2">
-              {examplePrompts.map((example, index) => (
-                <button
-                  key={index}
-                  onClick={() => setPrompt(example)}
-                  className="block w-full text-left p-3 bg-white/5 border border-white/10 rounded-lg text-gray-300 hover:bg-white/10 hover:text-white transition-all text-sm"
-                >
-                  {example}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Generate Button */}
-          <button
-            onClick={handleGenerate}
-            disabled={!prompt.trim() || loading}
-            className="w-full btn-primary disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-          >
-            {loading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                <span>Generating...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4" />
-                <span>Generate Page</span>
-              </>
-            )}
-          </button>
-
-          {loading && (
-            <div className="mt-4 text-center text-gray-300 text-sm">
-              AI is crafting your page... This may take 10-30 seconds
-            </div>
-          )}
+          ))}
         </div>
       </div>
-    </div>
+
+      {/* Actions */}
+      <div className="flex justify-end space-x-4">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-6 py-3 text-gray-400 hover:text-white transition-colors"
+          disabled={isGenerating}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={isGenerating || !projectName.trim() || !prompt.trim()}
+          className="px-6 py-3 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg font-semibold transition-colors flex items-center"
+        >
+          {isGenerating ? (
+            <>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              Generating...
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4 mr-2" />
+              Generate with AI
+            </>
+          )}
+        </button>
+      </div>
+    </form>
   );
-}
+};
+
+export default PromptInput;

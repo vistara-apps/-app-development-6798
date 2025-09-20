@@ -1,16 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
 
-export default function EditableText({ 
-  as: Component = 'div', 
-  value, 
-  onChange, 
+const EditableText = ({ 
+  content, 
+  onUpdate, 
   className = '', 
-  placeholder = 'Click to edit...',
-  ...props 
-}) {
+  showPreview = false,
+  onClick,
+  placeholder = 'Click to edit...'
+}) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [editValue, setEditValue] = useState(value);
+  const [value, setValue] = useState(content || '');
   const inputRef = useRef(null);
+
+  useEffect(() => {
+    setValue(content || '');
+  }, [content]);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -19,20 +23,20 @@ export default function EditableText({
     }
   }, [isEditing]);
 
-  const handleClick = (e) => {
-    e.stopPropagation();
+  const handleClick = () => {
+    if (showPreview) return;
+    
+    if (onClick) {
+      onClick();
+    }
     setIsEditing(true);
-    setEditValue(value);
   };
 
   const handleSave = () => {
-    onChange(editValue);
     setIsEditing(false);
-  };
-
-  const handleCancel = () => {
-    setEditValue(value);
-    setIsEditing(false);
+    if (onUpdate && value !== content) {
+      onUpdate(value);
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -40,40 +44,60 @@ export default function EditableText({
       e.preventDefault();
       handleSave();
     } else if (e.key === 'Escape') {
-      handleCancel();
+      setValue(content || '');
+      setIsEditing(false);
     }
   };
 
-  if (isEditing) {
-    const InputComponent = Component === 'textarea' || editValue.length > 50 ? 'textarea' : 'input';
+  const handleBlur = () => {
+    handleSave();
+  };
+
+  if (isEditing && !showPreview) {
+    const isMultiline = className.includes('text-xl') || className.includes('text-lg');
     
+    if (isMultiline) {
+      return (
+        <textarea
+          ref={inputRef}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
+          className={`${className} bg-transparent border-2 border-dashed border-purple-500 outline-none resize-none min-h-[2em]`}
+          placeholder={placeholder}
+          rows={Math.max(2, value.split('\n').length)}
+        />
+      );
+    }
+
     return (
-      <InputComponent
+      <input
         ref={inputRef}
         type="text"
-        value={editValue}
-        onChange={(e) => setEditValue(e.target.value)}
-        onBlur={handleSave}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={handleBlur}
         onKeyDown={handleKeyDown}
-        className={`${className} border-2 border-blue-500 bg-white rounded px-2 py-1 w-full`}
-        style={{ minHeight: Component === 'textarea' ? '80px' : 'auto' }}
-        {...props}
+        className={`${className} bg-transparent border-2 border-dashed border-purple-500 outline-none w-full`}
+        placeholder={placeholder}
       />
     );
   }
 
   return (
-    <Component
+    <div
       onClick={handleClick}
-      className={`${className} cursor-pointer hover:bg-blue-50 transition-colors rounded px-2 py-1 relative group`}
-      {...props}
+      className={`${className} ${
+        !showPreview 
+          ? 'cursor-pointer hover:bg-gray-100 hover:bg-opacity-20 rounded px-2 py-1 transition-colors border-2 border-transparent hover:border-dashed hover:border-purple-300' 
+          : ''
+      }`}
+      title={!showPreview ? 'Click to edit' : undefined}
     >
-      {value || (
-        <span className="text-gray-400 italic">{placeholder}</span>
-      )}
-      <span className="absolute top-0 right-0 opacity-0 group-hover:opacity-100 text-xs text-blue-500 bg-white px-1 rounded">
-        ✏️
-      </span>
-    </Component>
+      {value || placeholder}
+    </div>
   );
-}
+};
+
+export default EditableText;
